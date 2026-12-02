@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[118]:
+# In[1]:
 
 
 import numpy as np
@@ -13,7 +13,7 @@ import pandas as pd
 
 # Top 5 states:
 
-# In[119]:
+# In[2]:
 
 
 df = pd.read_csv("pollution_2000_2023.csv")
@@ -25,7 +25,7 @@ print(top_5_states)
 
 # Understanading the Shape:
 
-# In[120]:
+# In[3]:
 
 
 #creates a new clean copy of the dataset
@@ -38,7 +38,7 @@ print(df_clean.info())
 
 # Top cities:
 
-# In[121]:
+# In[4]:
 
 
 city_counts = (
@@ -52,7 +52,7 @@ print(city_counts.head(20))
 
 # real code BEGINS HERE: 
 
-# In[122]:
+# In[5]:
 
 
 states = ["California", "Pennsylvania", "Texas", "Arizona", "New York"]
@@ -64,7 +64,7 @@ for state in states:
     print(state_data["City"].value_counts().head(10))
 
 
-# In[123]:
+# In[6]:
 
 
 cities = [
@@ -76,7 +76,7 @@ cities = [
 ] #updated top 5 cities within top 5 states
 
 
-# In[124]:
+# In[7]:
 
 
 for state, city in cities:
@@ -93,7 +93,7 @@ for state, city in cities:
 
 # ### Actual Preprocessing
 
-# In[125]:
+# In[8]:
 
 
 #clean the data and ensure date is correct
@@ -124,14 +124,14 @@ df_selected = df_clean[
 ].copy()
 
 
-# In[126]:
+# In[9]:
 
 
 print("Filtered dataset:", df_selected.shape)
 print(df_selected.groupby(["State", "City"]).size())
 
 
-# In[127]:
+# In[10]:
 
 
 #checking for missing/incorrect/duplicate values one more time
@@ -146,7 +146,7 @@ print(missing_percent)
 print("Duplicate rows:", df_selected.duplicated().sum())
 
 
-# In[128]:
+# In[11]:
 
 
 pollutant_columns = [
@@ -170,7 +170,7 @@ print(df_selected[pollutant_columns].describe())
 
 # ### Preforming EDA 
 
-# In[129]:
+# In[12]:
 
 
 df_selected["Date"] = pd.to_datetime(df_selected["Date"])
@@ -178,7 +178,7 @@ df_selected["Date"] = pd.to_datetime(df_selected["Date"])
 df_selected["Year"] = df_selected["Date"].dt.year
 
 
-# In[130]:
+# In[13]:
 
 
 yearly_pollution = df_selected.groupby(
@@ -186,14 +186,14 @@ yearly_pollution = df_selected.groupby(
 )[["O3 Mean", "CO Mean", "SO2 Mean", "NO2 Mean"]].mean().reset_index()
 
 
-# In[131]:
+# In[14]:
 
 
 print(yearly_pollution.head())
 print(yearly_pollution.shape)
 
 
-# In[132]:
+# In[15]:
 
 
 import pandas as pd
@@ -236,7 +236,7 @@ aqi_columns = ["O3 AQI", "CO AQI", "SO2 AQI", "NO2 AQI"]
 
 # ### Line Graphs of MEAN Polution Trends over Year BY City
 
-# In[133]:
+# In[16]:
 
 
 yearly_pollution = (
@@ -276,7 +276,7 @@ plt.show()
 
 # ### Correlation between pollutants ad AQI: this can allow us to find which of the pollutants actually impact the Air Quality Index the most
 
-# In[134]:
+# In[17]:
 
 
 correlation_columns = pollutants + aqi_columns
@@ -304,7 +304,7 @@ plt.show()
 
 # ### Comparing EACH city's pollutant mean
 
-# In[135]:
+# In[18]:
 
 
 fig, axes = plt.subplots(2, 2, figsize=(16, 10))
@@ -333,14 +333,17 @@ plt.show()
 # The model learns weights connecting neurons together and adjusts those weights during training to minimize prediction error.
 
 # ### 1) Create Working Copy for Modeling
+# Create a separate copy of the cleaned dataset for modeling. 
+# >
+# This preserves the original dataset used in the EDA section and allows additional feature engineering to be performed without modifying our previous results.
 
-# In[136]:
+# In[19]:
 
 
 # ============================================================
 # MLP BASELINE MODEL
 # ============================================================
-
+# Create copy
 df_model = df_selected.copy()
 
 print(df_model.shape)
@@ -348,19 +351,27 @@ df_model.head()
 
 
 # ### 2) Sort By City and Date
-# We want to implement a time series regression model that can predict the exact AQI, for the next day. In order to implement our time-series models, observations must be in chronological order.
+# Sort observations by city and date before creating time-series features.
+# >
+# Because the goal of this project is to predict next-day AQI, observations must be in chronological order within each city. This ensures that lag features represent information from previous days rather than random observations.
 
-# In[137]:
+# In[20]:
 
 
+# Sort dataset values by city and date
 df_model = df_model.sort_values(["City", "Date"]).reset_index(drop = True)
 
 df_model[["City", "Date"]].head()
 
 
 # ### 3) Create Next-Day AQI Targets
+# Create prediction targets for the next day's AQI. For each city, the AQI value for the current day is shifted upward and stored in a new column for the next day AQI.
+# >
+# Example: Day 1 O3 AQI -> used to predict Day 2 O3 AQI
+# > 
+# This converts the problem from same-day AQI estimation into next-day AQI forecasting, aligning with the project goal.
 
-# In[138]:
+# In[21]:
 
 
 aqi_cols = [
@@ -372,14 +383,25 @@ aqi_cols = [
 for col in aqi_cols:
     df_model[f"Next_{col}"] = (df_model.groupby("City")[col].shift(-1))
 
-# Check
-df_model[["City", "Date", "O3 AQI", "Next_O3 AQI"]].head(10)
+# Check added targets for AQIs
+# df_model[["City", "Date", "O3 AQI", "Next_O3 AQI"]].head(10)
+# df_model[["City", "Date", "CO AQI", "Next_CO AQI"]].head(10)
+# df_model[["City", "Date", "SO2 AQI", "Next_SO2 AQI"]].head(10)
+df_model[["City", "Date", "NO2 AQI", "Next_NO2 AQI"]].head(10)
 
 
 # ### 4) Create 7-Day Lag Features
-# We want to use the previous 7 days of chemical data, so we must initialize 7-day lag features. (explain what a lag feature is ???)
+# Create 7-day lag features for each pollutant. A lag feature represents a value from a previous time step or point in time.
+# >
+# Example:
+# - O3 Mean_lag1 = yesterday's O3 concentration
+# - O3 Mean_lag2 = O3 concentration from two days ago
+# >
+# Using lag features allows the model to learn temporal patterns and trends from the dataset's historical pollution measurements.
+# >
+# This follows the project proposal, which specifies using previous days of pollutant data to predict future AQI.
 
-# In[139]:
+# In[22]:
 
 
 pollutants = ["O3 Mean", "CO Mean", "SO2 Mean", "NO2 Mean"]
@@ -390,11 +412,14 @@ for pollutant in pollutants:
 
 
 # ### 5) Remove Rows With Missing Lag Data
-# The first 7 rows of each city will have missing lag values. The last row of each city will have missing next-day AQI, so remove them.
+# Remove rows containing missing values created during feature engineering.
+# >
+# The first seven observations in each city do not have complete lag information because there are not enough previous days available. Additionally, the final observation in each city does not have a known next-day AQI target. These rows cannot be used for supervised learning and are therefore removed.
 
-# In[140]:
+# In[23]:
 
 
+# Drop the rows with NA fields ???
 df_model = df_model.dropna()
 
 # Expected Loss
@@ -403,11 +428,20 @@ print(df_model.shape)
 
 
 # ### 6) Define Target Columns
-# Target columns for next day predictions.
+# Define the prediction targets for next day predictions.
+# >
+# The MLP model will perform multi-output regression by simultaneously predicting the next-day AQI values for the four AQI values:
+# - O3
+# - CO
+# - SO2
+# - NO2
+# >
+# Predicting all four AQIs provides a more complete representation of future air quality conditions.
 
-# In[141]:
+# In[24]:
 
 
+# Create new target columns for next day predictions
 target_cols = [
     "Next_O3 AQI",
     "Next_CO AQI",
@@ -416,44 +450,36 @@ target_cols = [
 
 
 # ### 7) Build Feature List
-# Feature List using:
-# - 7 lag days
-# - 4 pollutants
+# Build the input feature set used by the MLP model.
+# Features include:
+# - Seven days of historical pollutant measurements
+# - Current-day pollutant (O3, CO, SO2, NO2) measurements
 # - Year
 # - Month
+# >
+# Current-day pollutant values provide the model with the most recent environmental conditions, while lag features capture longer-term pollution trends/patterns. Year and Month provide seasonal information, allowing the model to learn recurring environmental behavior over time.
 
-# In[142]:
+# In[25]:
 
-
-# feature_cols = []
-
-# for pollutant in pollutants:
-#     for lag in range(1, 8):
-#         feature_cols.append(f"{pollutant}_lag{lag}")
-
-# feature_cols += ["Year", "Month"]
 
 feature_cols = []
 # Add 7-day lag features
 for pollutant in pollutants:
     for lag in range(1, 8):
         feature_cols.append(
-            f"{pollutant}_lag{lag}"
-        )
+            f"{pollutant}_lag{lag}")
 
 # Add current-day pollutant measurements
 feature_cols += [
     "O3 Mean",
     "CO Mean",
     "SO2 Mean",
-    "NO2 Mean"
-]
+    "NO2 Mean"]
 
 # Add time features
 feature_cols += [
     "Year",
-    "Month"
-]
+    "Month"]
 
 print("Total Features:", len(feature_cols))
 # 4 pollutants × 7 lags = 28
@@ -465,8 +491,22 @@ print("Total Features:", len(feature_cols))
 
 # ### 8) Train/Test Split By City
 # We want to train on four cities and test on a fifth city. For this, we will select use New York as the unseen city.
+# 
+# Split the dataset by city rather than randomly.
+# >
+# The project goal is to evaluate how well a model trained on several cities can generalize to a previously unseen city.
+# Training Cities:
+# - Los Angeles
+# - Philadelphia
+# - Houston
+# - Phoenix
+# >
+# Testing City:
+# - New York
+# >
+# This creates a more realistic evaluation of model generalization across different geographic locations.
 
-# In[143]:
+# In[26]:
 
 
 test_city = "New York"
@@ -483,9 +523,15 @@ print(test_df["City"].unique())
 
 
 # ### 9) Create X and Y
-# ??? What is X and Y?
+# Create feature matrices (X) and target matrices (Y).
+# >
+# - X contains the predictor variables used by the model: lagged pollutant values, current pollutant values, and date-related features.
+# - Y contains the corresponding prediction targets: next-day AQI values.
+# >
+# During training, the model learns the relationship: 
+# - X (historical pollution information) -> Y (next-day AQI)
 
-# In[144]:
+# In[27]:
 
 
 X_train = train_df[feature_cols]
@@ -503,9 +549,15 @@ print(y_test.shape)
 
 
 # ### 10) Scale Features
-# MLP model requires features to be scaled (because ???)
+# Standardize feature values before training.
+# >
+# Neural networks are sensitive to differences in scale between input variables. StandardScaler transforms each feature so that it has:
+# - Mean = 0
+# - Standard Deviation = 1
+# >
+# This improves optimization efficiency and helps the neural network converge more reliably during training. The scaler is fit only on the training data and then applied to both the training and testing sets to prevent data leakage.
 
-# In[145]:
+# In[28]:
 
 
 from sklearn.preprocessing import StandardScaler
@@ -517,8 +569,14 @@ X_test_scaled = scaler.transform(X_test)
 
 
 # ### 11) Create MLP Model
+# Initialize the Multi-Layer Perceptron (MLP) regressor.
+# >
+# Architecture:
+# - Input Layer -> Hidden Layer (64 neurons) -> Hidden Layer (32 neurons) -> Output Layer (4 AQI predictions)
+# >
+# ReLU activation introduces nonlinearity and allows the network to model complex relationships between pollutant levels and future AQI values. Early stopping is enabled to reduce overfitting and automatically stop training when validation performance no longer improves.
 
-# In[146]:
+# In[43]:
 
 
 from sklearn.neural_network import MLPRegressor
@@ -531,7 +589,9 @@ from sklearn.neural_network import MLPRegressor
 #     random_state=42)
 
 mlp = MLPRegressor(
-    hidden_layer_sizes=(64,32),
+    # hidden_layer_sizes=(64,32),
+    hidden_layer_sizes=(128,64),
+    # hidden_layer_sizes=(128,64,32),
     activation="relu",
     solver="adam",
     max_iter=2000,
@@ -541,29 +601,42 @@ mlp = MLPRegressor(
 
 
 # ### 12) Train Model
-# The following trains one model that predicts:
+# Train the neural network on the scaled training data.
+# >
+# During training, the MLP repeatedly adjusts connection weights between neurons in order to minimize prediction error between predicted AQI values and actual AQI values.
+# >
+# The final trained model predicts:
 # - Next_O3 AQI
 # - Next_CO AQI
 # - Next_SO2 AQI
 # - Next_NO2 AQI
 
-# In[147]:
+# In[44]:
 
 
 mlp.fit(X_train_scaled, y_train)
 
 
 # ### 13) Predict
+# Generate next-day AQI predictions for the unseen New York testing dataset.
+# >
+# These predictions will be compared against the actual AQI values to evaluate model performance.
 
-# In[148]:
+# In[45]:
 
 
 y_pred = mlp.predict(X_test_scaled)
 
 
-# 14) Evaluate Model
+# ### 14) Evaluate Model
+# Evaluate model performance using three metrics:
+# - MAE (Mean Absolute Error): Average prediction error measured in AQI units.
+# - RMSE (Root Mean Squared Error): Similar to MAE, but places a larger penalty on larger prediction errors.
+# - R² (Coefficient of Determination): Measures how much variation in AQI values is explained by the model.
+# >
+# Higher R² values indicate stronger predictive ability.
 
-# In[149]:
+# In[46]:
 
 
 from sklearn.metrics import (mean_absolute_error, mean_squared_error, r2_score)
@@ -583,9 +656,21 @@ print("R²  :", round(r2_mlp, 3))
 
 
 # ### 15) Actual vs Predicted Visualization
-# Starting with O3 AQI
+# Visualize model performance using a scatter plot.
+# >
+# Each point represents one prediction.
+# - X-axis: Actual next-day O3 AQI values
+# - Y-axis: Predicted next-day O3 AQI values
+# >
+# The red diagonal line represents perfect predictions. Points located closer to the line indicate more accurate model performance.
+# >
+# This visualization allows us to identify patterns such as:
+# - systematic underprediction
+# - systematic overprediction
+# - prediction variance
+# - performance on extreme AQI events
 
-# In[150]:
+# In[ ]:
 
 
 plt.figure(figsize=(10,6))
@@ -611,7 +696,14 @@ plt.plot(
 plt.show()
 
 
-# In[151]:
+# ### 16) AQI Distribution Diagnostic
+# Compare AQI distributions between the training and testing datasets.
+# >
+# This diagnostic check helps determine whether the unseen test city exhibits substantially different air-quality characteristics than the training cities.
+# >
+# Large differences between distributions may indicate a more challenging generalization problem and can partially explain reduced model performance.
+
+# In[34]:
 
 
 print("\nTraining set AQI statistics:")
